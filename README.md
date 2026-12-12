@@ -32,6 +32,10 @@ telemetry and FTC Dashboard work as they do on the robot.
 
 This compiles the team code (every Gradle module of the repository except `FtcRobotController`,
 normally `TeamCode`) in-process, starts the web UI on http://localhost:8000 and opens a browser.
+
+Gradle's progress bar then sits at **`92% EXECUTING`** for as long as the simulator runs. That is not a
+hang: a `run` task stays "executing" until the program exits. Look for the banner with the URL, open it
+in a browser, and press Ctrl+C in the terminal when you are done.
 Source files are watched; press **Reload code** in the UI after editing (the sim rebuilds in a couple
 of seconds and the OpMode list refreshes).
 

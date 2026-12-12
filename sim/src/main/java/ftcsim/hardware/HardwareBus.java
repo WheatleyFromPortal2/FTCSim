@@ -93,15 +93,16 @@ public final class HardwareBus {
         }
     }
 
-    /** Accurate short sleep: park most of it, spin the last fraction of a millisecond. */
+    /** How long to spin at the end of a transaction; parking alone lands within a few tens of microseconds. */
+    private static final long SPIN_TAIL_NANOS = 200_000L;
+
+    /** Accurate short wait: park nearly all of it, spin only the last fraction of a millisecond. */
     private static void sleepNanos(long nanos) {
         long deadline = System.nanoTime() + nanos;
-        long remaining = nanos;
-        while (remaining > 0) {
+        for (long remaining = nanos; remaining > 0; remaining = deadline - System.nanoTime()) {
             if (Thread.currentThread().isInterrupted()) return;
-            if (remaining > 1_500_000L) LockSupport.parkNanos(remaining - 1_000_000L);
+            if (remaining > SPIN_TAIL_NANOS) LockSupport.parkNanos(remaining - SPIN_TAIL_NANOS);
             else Thread.onSpinWait();
-            remaining = deadline - System.nanoTime();
         }
     }
 }

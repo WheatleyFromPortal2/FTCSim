@@ -101,6 +101,10 @@ public final class Simulator {
                 opModes = b.opModes;
                 configurables.setClasses(b.allClasses);
                 broadcastOpModes();
+                boolean ok = b.compileResult == null || b.compileResult.success;
+                StdoutCapture.originalOut().println(ok
+                    ? "  Team code ready: " + b.opModes.size() + " OpMode" + (b.opModes.size() == 1 ? "" : "s") + " found. Pick one in the browser and press INIT."
+                    : "  Team code did not compile: " + (b.compileResult == null ? "" : b.compileResult.summary) + " - see the Log tab in the browser.");
             });
             Thread builder = new Thread(() -> { teamCode.build(); teamCode.startWatching(); }, "ftcsim-initial-build");
             builder.setDaemon(true);
@@ -114,7 +118,7 @@ public final class Simulator {
         web.start();
         String url = "http://localhost:" + web.port() + "/";
         RobotLog.ii(TAG, "FTCSim UI: %s", url);
-        StdoutCapture.originalOut().println("\n  FTCSim is running: open " + url + " in your browser\n");
+        banner(url);
         Thread bc = new Thread(() -> { ftcsim.hardware.HardwareBus.markExemptThread(); broadcastLoop(); }, "ftcsim-broadcast");
         bc.setDaemon(true);
         bc.start();
@@ -154,6 +158,33 @@ public final class Simulator {
                 java.awt.Desktop.getDesktop().browse(java.net.URI.create(url));
             }
         } catch (Throwable ignored) {}
+    }
+
+    /** What the terminal shows when the simulator comes up: the URL, and why Gradle now sits still. */
+    private void banner(String url) {
+        java.io.PrintStream out = StdoutCapture.originalOut();
+        out.println();
+        out.println("  ============================================================");
+        out.println("  FTCSim is running:  " + url);
+        out.println();
+        out.println("  Open that address in your browser to drive the robot.");
+        out.println("  Gradle stays at \"92% EXECUTING\" for as long as the simulator");
+        out.println("  runs - that is normal, not a hang. Press Ctrl+C to stop.");
+        out.println("  ============================================================");
+        out.println();
+        Thread t = new Thread(() -> remindUntilConnected(url), "ftcsim-banner");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** Says the simulator is still up every so often, until a browser connects for the first time. */
+    private void remindUntilConnected(String url) {
+        long[] waits = { 30_000, 120_000, 300_000 };
+        for (long wait : waits) {
+            try { Thread.sleep(wait); } catch (InterruptedException e) { return; }
+            if (!web.clients().isEmpty()) return;
+            StdoutCapture.originalOut().println("  FTCSim is still running and waiting for a browser: " + url);
+        }
     }
 
     private void beforeInit() {

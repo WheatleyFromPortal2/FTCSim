@@ -60,6 +60,11 @@ Desktop simulator for FTC robot code (see README.md for usage). Key facts for wo
   official AprilTag samples detect nothing on the DECODE field; Decode (SDK 11) uses the DECODE library.
 - Sweep results are kept in `build/*-sweep*.log`; `ClassFactory.getInstance()` is `SimClassFactory`.
 
+- Neither hot loop may busy-wait: the physics thread parks and runs whatever 1 ms steps are due on waking
+  (`World.WAKE_INTERVAL_NANOS`, about 2 ms), and `HardwareBus.sleepNanos` parks all but the last 200 us of a
+  transaction. Spinning cost a whole core and users read that, plus Gradle's normal `92% EXECUTING`, as a hang.
+  Idle is about 2% of a core, about 8% with an OpMode running; `World.simTime()` still tracks real time 1:1.
+
 ## Conventions
 - Commit messages: plain description, no model identifiers.
 - Do not use the Frontend Design skill unless asked. UI is vanilla JS/CSS in `sim/src/main/resources/web`.

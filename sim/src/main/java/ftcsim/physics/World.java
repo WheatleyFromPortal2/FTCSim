@@ -1,6 +1,7 @@
 package ftcsim.physics;
 
 import java.util.ArrayList;
+import java.util.concurrent.locks.LockSupport;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.DoubleConsumer;
@@ -93,6 +94,13 @@ public final class World {
         try { Class.forName("ftcsim.hardware.HardwareBus").getMethod("markExemptThread").invoke(null); } catch (ReflectiveOperationException ignored) {}
     }
 
+    /**
+     * The loop wakes at most this often and runs whatever steps are due, instead of waking a thousand
+     * times a second or spinning on the clock: the integrator is fixed-step, so running two or three
+     * 1 ms steps per wake gives exactly the same result for a few percent of a core instead of all of it.
+     */
+    private static final long WAKE_INTERVAL_NANOS = 2_000_000L;
+
     private void loop() {
         long stepNanos = (long) (DT * 1e9);
         long next = System.nanoTime();
@@ -103,7 +111,8 @@ public final class World {
             long now = System.nanoTime();
             if (frozen()) {
                 next = now;
-                try { Thread.sleep(5); } catch (InterruptedException e) { return; }
+                LockSupport.parkNanos(2_000_000L);
+                if (Thread.currentThread().isInterrupted()) return;
                 continue;
             }
             // catch up (bounded) if we fell behind
@@ -116,11 +125,8 @@ public final class World {
             }
             if (catchUp >= 50) next = System.nanoTime();
             long sleep = next - System.nanoTime();
-            if (sleep > 2_000_000L) {
-                try { Thread.sleep((sleep - 1_000_000L) / 1_000_000L); } catch (InterruptedException e) { return; }
-            } else if (sleep > 0) {
-                Thread.onSpinWait();
-            }
+            if (sleep > 0) LockSupport.parkNanos(Math.max(sleep, WAKE_INTERVAL_NANOS));
+            if (Thread.currentThread().isInterrupted()) return;
             if (now - rateWindowStart > 1_000_000_000L) {
                 actualStepRate = stepsInWindow * 1e9 / (now - rateWindowStart);
                 stepsInWindow = 0;
